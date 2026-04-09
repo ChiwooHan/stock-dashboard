@@ -19,6 +19,7 @@ const DEFAULT_FILTERS: Filters = {
   sentiment:       'all',
   country:         'US',
   excludeLargeCap: false,
+  signalsOnly:     false,
 };
 
 export function Dashboard() {

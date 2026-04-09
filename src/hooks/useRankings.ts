@@ -24,7 +24,8 @@ export function useRankings({ filters, sortBy, searchQuery, mode, refreshMs = 30
       cap:          filters.marketCapTier,
       sentiment:    filters.sentiment,
       mode,
-      excludeLarge: filters.excludeLargeCap ? 'true' : 'false',
+      excludeLarge:  filters.excludeLargeCap ? 'true' : 'false',
+      signalsOnly:   filters.signalsOnly     ? 'true' : 'false',
     });
     return `/api/rankings?${p}`;
   }, [filters, sortBy, searchQuery, mode]);

@@ -1,6 +1,6 @@
 import type { StockProvider } from './types';
 import type {
-  StockData, TrafficFactors, NewsItem, ChartPoint,
+  StockData, TrafficFactors, NewsItem, ChartPoint, CandlePoint,
   Filters, MarketCapTier, Sentiment,
 } from '@/types';
 import { computeTrafficScore } from '@/lib/scoring/traffic-score';
@@ -28,6 +28,33 @@ function generateIntraday(ticker: string, price: number, changePct: number): Cha
     if (i === times.length - 1) { cur = price; }
     else { cur += drift + (rand() - 0.5) * vol * 2; cur = Math.max(0.01, cur); }
     return { time, price: Math.round(cur * 100) / 100 };
+  });
+}
+function generateCandles(ticker: string, price: number, changePct: number): CandlePoint[] {
+  // Use a different seed offset so candles differ from the line chart
+  const rand      = lcg(tickerSeed(ticker) * 31 + 7);
+  const openPrice = price / (1 + changePct / 100);
+  const intervals = 14; // 09:30 → 16:00, every 30 min
+  // Align to today 09:30 ET (UTC-4 in EDT)
+  const now       = new Date();
+  const todayBase = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const base      = Math.floor(todayBase / 1000) + (9 + 4) * 3600 + 30 * 60; // 13:30 UTC
+  const drift     = (price - openPrice) / (intervals - 1);
+  const vol       = price * 0.006;
+  let   cur       = openPrice;
+
+  return Array.from({ length: intervals }, (_, i) => {
+    const time    = base + i * 30 * 60;
+    const open    = cur;
+    const isLast  = i === intervals - 1;
+    const rawClose = isLast ? price : cur + drift + (rand() - 0.5) * vol * 2;
+    const close   = Math.max(0.01, rawClose);
+    const wick    = vol * (0.3 + rand() * 0.5);
+    const high    = Math.max(open, close) + wick;
+    const low     = Math.max(0.01, Math.min(open, close) - wick);
+    cur           = close;
+    const r       = (n: number) => Math.round(n * 100) / 100;
+    return { time, open: r(open), high: r(high), low: r(low), close: r(close) };
   });
 }
 function capTier(mc: number): MarketCapTier {
@@ -1967,6 +1994,7 @@ function buildStock(
     trendingReasonsKo:  def.trendingReasonsKo,
     description: def.description,
     intradayData: generateIntraday(def.ticker, def.price, def.changePct),
+    candleData:   generateCandles(def.ticker, def.price, def.changePct),
     overallRank:  idx * 3 + 1,
     sectorRank:   Math.ceil((idx + 1) / 4),
   };

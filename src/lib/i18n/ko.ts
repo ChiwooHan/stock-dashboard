@@ -44,6 +44,7 @@ export const KO = {
       all: '전체 섹터',
     },
     excludeLargeCap: '대형주 제외',
+    signalsOnly:     '신호 종목만',
   },
 
   columns: {

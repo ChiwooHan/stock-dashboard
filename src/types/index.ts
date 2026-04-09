@@ -50,6 +50,46 @@ export interface ChartPoint {
   volume?: number;
 }
 
+/** OHLC candle — time is Unix seconds (UTCTimestamp for lightweight-charts) */
+export interface CandlePoint {
+  time:    number;
+  open:    number;
+  high:    number;
+  low:     number;
+  close:   number;
+  volume?: number;
+}
+
+// ── Social sentiment extension point ─────────────────────────────────────────
+// Phase 1: socialMentionSurge estimated from news proxy (current)
+// Phase 2: Stocktwits  https://api.stocktwits.com/api/2/streams/symbol/{sym}.json
+// Phase 3: Reddit      https://www.reddit.com/r/wallstreetbets/search.json?q={ticker}
+// Phase 4: Korean      Naver Finance comments · DCInside stock boards · FMKorea
+export type SocialPlatform = 'stocktwits' | 'reddit' | 'naver' | 'dcinside' | 'fmkorea';
+export interface SocialMention {
+  platform:  SocialPlatform;
+  count:     number;
+  sentiment: Sentiment;
+  surgeVs7d: number; // % vs 7-day avg
+  fetchedAt: string; // ISO timestamp
+}
+
+// ── Economic events extension point ──────────────────────────────────────────
+// Data sources when ready: Finnhub /calendar/economic  ·  FMP /economic_calendar
+export type EventImpact = 'high' | 'medium' | 'low';
+export interface EconomicEvent {
+  id:        string;
+  titleEn:   string;
+  titleKo:   string;
+  date:      string;   // ISO-8601
+  time?:     string;   // 'HH:MM ET'
+  impact:    EventImpact;
+  currency:  string;
+  previous?: string;
+  forecast?: string;
+  actual?:   string;
+}
+
 export interface StockData {
   // Identity
   ticker:      string;
@@ -117,7 +157,8 @@ export interface StockData {
   description:        string;
 
   // Chart
-  intradayData: ChartPoint[];
+  intradayData: ChartPoint[];  // legacy line-chart points (kept for compat)
+  candleData:   CandlePoint[]; // OHLC candles (intraday 30-min by default)
 
   // Relative rankings
   overallRank?: number;
@@ -129,5 +170,6 @@ export interface Filters {
   sector:          string;
   sentiment:       Sentiment | 'all';
   country:         'US' | 'all';
-  excludeLargeCap: boolean;          // true = exclude marketCapTier === 'large'
+  excludeLargeCap: boolean;  // true = exclude marketCapTier === 'large'
+  signalsOnly:     boolean;  // true = only show stocks with active signals
 }

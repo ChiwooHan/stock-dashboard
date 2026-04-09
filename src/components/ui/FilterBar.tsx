@@ -170,28 +170,48 @@ export function FilterBar({ filters, onFiltersChange, sortBy, onSortChange, mode
           ))}
         </select>
 
-        {/* Exclude large cap toggle */}
-        <button
-          onClick={() => onFiltersChange({ ...filters, excludeLargeCap: !filters.excludeLargeCap })}
-          className={clsx(
-            'w-full flex items-center justify-between px-2.5 py-2 rounded border text-[11px] transition-all',
-            filters.excludeLargeCap
-              ? 'bg-amber-500/15 border-amber-600/50 text-amber-400'
-              : 'bg-surface-card border-border text-slate-600 hover:border-border-bright hover:text-slate-400'
-          )}
-        >
-          <span>{KO.filter.excludeLargeCap}</span>
-          <span className={clsx(
-            'w-3.5 h-3.5 rounded-sm border flex items-center justify-center flex-shrink-0',
-            filters.excludeLargeCap ? 'bg-amber-500 border-amber-500' : 'border-border-bright'
-          )}>
-            {filters.excludeLargeCap && (
-              <svg viewBox="0 0 10 10" className="w-2.5 h-2.5 text-white fill-current">
-                <path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            )}
-          </span>
-        </button>
+        {/* Toggle row: Exclude large cap + Signals only */}
+        <div className="grid grid-cols-2 gap-1.5">
+          {[
+            {
+              active:  filters.excludeLargeCap,
+              label:   KO.filter.excludeLargeCap,
+              onClick: () => onFiltersChange({ ...filters, excludeLargeCap: !filters.excludeLargeCap }),
+              color:   'amber',
+            },
+            {
+              active:  filters.signalsOnly,
+              label:   KO.filter.signalsOnly,
+              onClick: () => onFiltersChange({ ...filters, signalsOnly: !filters.signalsOnly }),
+              color:   'violet',
+            },
+          ].map(({ active, label, onClick, color }) => (
+            <button
+              key={label}
+              onClick={onClick}
+              className={clsx(
+                'flex items-center justify-between px-2.5 py-2 rounded border text-[11px] transition-all',
+                active && color === 'amber' ? 'bg-amber-500/15 border-amber-600/50 text-amber-400' :
+                active && color === 'violet' ? 'bg-violet-500/15 border-violet-600/50 text-violet-400' :
+                'bg-surface-card border-border text-slate-600 hover:border-border-bright hover:text-slate-400'
+              )}
+            >
+              <span className="truncate">{label}</span>
+              <span className={clsx(
+                'ml-1.5 w-3.5 h-3.5 rounded-sm border flex items-center justify-center flex-shrink-0',
+                active && color === 'amber'  ? 'bg-amber-500 border-amber-500'   :
+                active && color === 'violet' ? 'bg-violet-500 border-violet-500' :
+                'border-border-bright'
+              )}>
+                {active && (
+                  <svg viewBox="0 0 10 10" className="w-2.5 h-2.5 text-white fill-current">
+                    <path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                )}
+              </span>
+            </button>
+          ))}
+        </div>
 
       </div>
     </div>

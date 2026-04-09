@@ -28,7 +28,7 @@
 import type { StockProvider } from './types';
 import type {
   StockData, TrafficFactors, DiscoveryFactors, Filters,
-  MarketCapTier, Sentiment, NewsItem,
+  MarketCapTier, Sentiment, NewsItem, CandlePoint,
 } from '@/types';
 import { computeTrafficScore } from '@/lib/scoring/traffic-score';
 import { computeDiscoveryScore, computeDiscoveryFactors, computeSignals } from '@/lib/scoring/discovery-score';
@@ -37,11 +37,25 @@ import { TTLCache } from '@/lib/cache/profile-cache';
 // ── Watchlist: tickers to monitor in live mode ────────────────────────────────
 // Keep under 30 to stay comfortably within Finnhub free tier (60 req/min).
 // Quotes are fetched fresh each call; profile+metric are cached 24h.
+// ── Stock universe (50 tickers across sectors / cap tiers) ────────────────────
+// Tier-1 (first 20): fetched every refresh cycle — highest priority
+// Tier-2 (21-50):    fetched after Tier-1; cached profiles serve subsequent calls
+// Expand to 200+ with a paid Finnhub plan (remove the 60 req/min constraint).
 export const LIVE_WATCHLIST = [
-  'NVDA', 'TSLA', 'META', 'AMD',  'PLTR',
-  'MSFT', 'AAPL', 'AMZN', 'COIN', 'GME',
-  'SMCI', 'MSTR', 'ARM',  'SOUN', 'IONQ',
-  'RIVN', 'HOOD', 'RKLB', 'RIOT', 'RDDT',
+  // Mega-cap / large-cap tech
+  'NVDA', 'AAPL', 'MSFT', 'GOOGL', 'META', 'AMZN', 'TSLA', 'AVGO', 'ORCL', 'NFLX',
+  // AI / semiconductors / cloud
+  'AMD',  'PLTR', 'ARM',  'SMCI', 'ADBE', 'CRM',  'SNOW', 'DDOG', 'NET',  'CRWD',
+  // Fintech / crypto
+  'COIN', 'HOOD', 'SOFI', 'MSTR', 'PYPL', 'SQ',   'UPST', 'AFRM', 'RDDT', 'APP',
+  // Meme / high-speculation
+  'GME',  'AMC',  'BBAI', 'SOUN', 'IONQ',
+  // Space / quantum / nuclear
+  'RKLB', 'ASTS', 'OKLO', 'QUBT', 'CLSK',
+  // EV / clean energy
+  'RIVN', 'LCID', 'NIO',  'PLUG', 'FSLR',
+  // Crypto mining / biotech / social
+  'RIOT', 'MARA', 'HIMS', 'MRNA', 'SNAP',
 ];
 
 const BASE = 'https://finnhub.io/api/v1';
@@ -207,6 +221,32 @@ function buildTrendingReasons(
   return reasons.slice(0, 4);
 }
 
+// Generate synthetic OHLC candles (fallback when real candle data unavailable).
+function generateCandles(ticker: string, price: number, changePct: number): CandlePoint[] {
+  const rand      = lcg(tickerSeed(ticker) * 31 + 7);
+  const openPrice = price / (1 + changePct / 100);
+  const intervals = 14;
+  const now       = new Date();
+  const todayBase = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const base      = Math.floor(todayBase / 1000) + (9 + 4) * 3600 + 30 * 60;
+  const drift     = (price - openPrice) / (intervals - 1);
+  const vol       = price * 0.006;
+  let   cur       = openPrice;
+  return Array.from({ length: intervals }, (_, i) => {
+    const time    = base + i * 30 * 60;
+    const open    = cur;
+    const isLast  = i === intervals - 1;
+    const rawClose = isLast ? price : cur + drift + (rand() - 0.5) * vol * 2;
+    const close   = Math.max(0.01, rawClose);
+    const wick    = vol * (0.3 + rand() * 0.5);
+    const high    = Math.max(open, close) + wick;
+    const low     = Math.max(0.01, Math.min(open, close) - wick);
+    cur           = close;
+    const r       = (n: number) => Math.round(n * 100) / 100;
+    return { time, open: r(open), high: r(high), low: r(low), close: r(close) };
+  });
+}
+
 // Deterministic intraday PRNG using real open/close as anchors.
 function lcg(seed: number) {
   let s = seed >>> 0;
@@ -364,12 +404,46 @@ export class FinnhubProvider implements StockProvider {
         trendingReasons: buildTrendingReasons(ticker, changePct, relVolume, newsCount, high52w, price),
         description: `${profile.name} (${profile.finnhubIndustry ?? sector}). Live data via Finnhub.`,
         intradayData: generateIntraday(ticker, price, changePct),
+        candleData:   newsItems !== undefined
+          ? await this.fetchCandleData(ticker, price, changePct)  // detail call → try real candles
+          : generateCandles(ticker, price, changePct),             // rankings call → synthetic
         overallRank:  0,
         sectorRank:   0,
       };
     } catch (err) {
       console.error(`[Finnhub] fetchStockData(${ticker}) failed:`, err);
       return null;
+    }
+  }
+
+  // ── Real candle data from Finnhub /stock/candle ───────────────────────────
+  // Uses 30-min resolution for intraday. Falls back to synthetic on any error.
+  // Extended-hours data: included when available (Finnhub returns pre/post market
+  // candles for supported symbols at resolution=1/5/30).
+  private async fetchCandleData(
+    ticker:    string,
+    price:     number,
+    changePct: number,
+  ): Promise<CandlePoint[]> {
+    const now  = Math.floor(Date.now() / 1000);
+    const from = now - 24 * 3600;          // last 24 hours covers pre+regular+post market
+    try {
+      const data = await this.get<{
+        c: number[]; h: number[]; l: number[]; o: number[]; t: number[]; v: number[]; s: string;
+      }>('/stock/candle', { symbol: ticker, resolution: '30', from: String(from), to: String(now) });
+
+      if (data.s !== 'ok' || !data.t?.length) return generateCandles(ticker, price, changePct);
+
+      return data.t.map((time, i) => ({
+        time,
+        open:   data.o[i],
+        high:   data.h[i],
+        low:    data.l[i],
+        close:  data.c[i],
+        volume: data.v?.[i],
+      }));
+    } catch {
+      return generateCandles(ticker, price, changePct);
     }
   }
 

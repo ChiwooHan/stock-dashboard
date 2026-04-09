@@ -1,9 +1,10 @@
 'use client';
 
+import { useState, useCallback } from 'react';
 import clsx from 'clsx';
-import { TrendingUp, TrendingDown, Clock } from 'lucide-react';
+import { TrendingUp, TrendingDown, Clock, Languages, Loader2 } from 'lucide-react';
 import type { StockData } from '@/types';
-import { PriceChart } from './PriceChart';
+import { CandlestickChart } from './CandlestickChart';
 import { Badge } from '../ui/Badge';
 import {
   formatPrice, formatMarketCap, formatVolume,
@@ -24,13 +25,90 @@ function MetricCell({ label, value, highlight }: { label: string; value: string;
   );
 }
 
-export function StockPanel({ stock }: Props) {
-  const up       = stock.priceChangePct >= 0;
-  const openPrice = Math.round((stock.price / (1 + stock.priceChangePct / 100)) * 100) / 100;
-  const isHighVol = stock.relVolume >= 2;
+// ── News item with on-demand Korean translation ──────────────────────────────
+function NewsItemRow({
+  id, headline, source, publishedAt, sentiment,
+}: {
+  id: string; headline: string; source: string;
+  publishedAt: string; sentiment: string;
+}) {
+  const [translation, setTranslation] = useState<string | null>(null);
+  const [loading,     setLoading]     = useState(false);
+  const [showKo,      setShowKo]      = useState(false);
+
+  const translate = useCallback(async () => {
+    if (translation) { setShowKo(v => !v); return; }
+    setLoading(true);
+    try {
+      const res = await fetch('/api/translate', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ text: headline }),
+      });
+      const { translation: t } = await res.json() as { translation?: string };
+      setTranslation(t ?? '번역 실패');
+      setShowKo(true);
+    } catch {
+      setTranslation('번역 실패');
+      setShowKo(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [headline, translation]);
 
   return (
-    // Desktop: h-full with internal scroll. Mobile: natural height in outer scroll container.
+    <div className="flex gap-3 p-3 rounded-lg bg-surface-card border border-border hover:border-border-bright transition-colors">
+      <span className={clsx(
+        'mt-1.5 flex-shrink-0 w-1.5 h-1.5 rounded-full',
+        sentiment === 'positive' ? 'bg-emerald-500' :
+        sentiment === 'negative' ? 'bg-rose-500'    : 'bg-slate-600'
+      )} />
+
+      <div className="flex-1 min-w-0">
+        {/* Headline — toggles between English and Korean */}
+        <p className="text-[13px] text-slate-200 leading-snug">
+          {showKo && translation ? translation : headline}
+        </p>
+
+        <div className="flex items-center justify-between mt-1.5 gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-600 min-w-0">
+            <span className="font-medium truncate max-w-[100px]">{source}</span>
+            <span>·</span>
+            <Clock className="w-3 h-3 flex-shrink-0" />
+            <span>{timeAgo(publishedAt)}</span>
+          </div>
+
+          {/* Translation toggle button */}
+          <button
+            onClick={translate}
+            disabled={loading}
+            className={clsx(
+              'flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border flex-shrink-0 transition-all',
+              showKo
+                ? 'border-violet-700/60 text-violet-400 bg-violet-500/10'
+                : 'border-border text-slate-700 hover:text-slate-500 hover:border-border-bright',
+              loading && 'opacity-50 cursor-not-allowed'
+            )}
+          >
+            {loading
+              ? <Loader2 className="w-2.5 h-2.5 animate-spin" />
+              : <Languages className="w-2.5 h-2.5" />
+            }
+            {showKo ? 'EN' : '한국어'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Main panel ───────────────────────────────────────────────────────────────
+export function StockPanel({ stock }: Props) {
+  const up        = stock.priceChangePct >= 0;
+  const openPrice = Math.round((stock.price / (1 + stock.priceChangePct / 100)) * 100) / 100;
+  const isHighVol = (stock.relVolume ?? 0) >= 2;
+
+  return (
     <div className="flex flex-col lg:h-full lg:overflow-hidden">
 
       {/* ── Header ─────────────────────────────────────────────── */}
@@ -63,18 +141,19 @@ export function StockPanel({ stock }: Props) {
         </div>
       </div>
 
-      {/* ── Chart ─────────────────────────────────────────────── */}
+      {/* ── Candlestick chart ──────────────────────────────────── */}
       <div className="px-3 lg:px-5 pt-3 lg:pt-4 pb-2 flex-shrink-0">
-        {/* Responsive chart height */}
-        <div className="h-[140px] lg:h-[188px]">
-          <PriceChart data={stock.intradayData} openPrice={openPrice} height="100%" />
+        <div className="h-[150px] lg:h-[200px]">
+          <CandlestickChart
+            data={stock.candleData}
+            openPrice={openPrice}
+          />
         </div>
       </div>
 
       {/* ── Metrics ────────────────────────────────────────────── */}
-      {/* Desktop: single horizontal row. Mobile: 3-column grid. */}
       <div className="flex-shrink-0 border-t border-b border-border bg-surface-panel/50">
-        <div className="grid grid-cols-3 lg:flex lg:items-center lg:justify-around px-4 lg:px-6 py-3 gap-y-3 lg:gap-0">
+        <div className="grid grid-cols-3 lg:flex lg:items-center lg:justify-around px-4 lg:px-6 py-3 gap-y-3">
           <MetricCell label={KO.stats.marketCap}  value={formatMarketCap(stock.marketCap)} />
           <MetricCell label={KO.stats.volume}     value={formatVolume(stock.volume)} />
           <MetricCell label={KO.stats.relVolume}  value={formatRelVol(stock.relVolume)} highlight={isHighVol} />
@@ -86,35 +165,29 @@ export function StockPanel({ stock }: Props) {
       </div>
 
       {/* ── News + About ────────────────────────────────────────── */}
-      {/* Desktop: flex-1 + overflow-y-auto (internal scroll). Mobile: natural height. */}
       <div className="px-4 lg:px-6 py-4 space-y-5 lg:flex-1 lg:overflow-y-auto">
 
         <section>
-          <h3 className="text-[9px] uppercase tracking-widest text-slate-700 mb-3 font-semibold">
+          <h3 className="text-[9px] uppercase tracking-widest text-slate-700 mb-3 font-semibold flex items-center gap-2">
             {KO.sections.recentNews}
+            <span className="text-[9px] text-slate-800 normal-case tracking-normal font-normal">
+              · 한국어 보기 버튼으로 번역
+            </span>
           </h3>
           <div className="space-y-2">
             {stock.recentNews.map(item => (
-              <div
+              <NewsItemRow
                 key={item.id}
-                className="flex gap-3 p-3 rounded-lg bg-surface-card border border-border hover:border-border-bright transition-colors"
-              >
-                <span className={clsx(
-                  'mt-1.5 flex-shrink-0 w-1.5 h-1.5 rounded-full',
-                  item.sentiment === 'positive' ? 'bg-emerald-500' :
-                  item.sentiment === 'negative' ? 'bg-rose-500'    : 'bg-slate-600'
-                )} />
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13px] text-slate-200 leading-snug">{item.headline}</p>
-                  <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-600">
-                    <span className="font-medium truncate max-w-[100px]">{item.source}</span>
-                    <span>·</span>
-                    <Clock className="w-3 h-3 flex-shrink-0" />
-                    <span>{timeAgo(item.publishedAt)}</span>
-                  </div>
-                </div>
-              </div>
+                id={item.id}
+                headline={item.headline}
+                source={item.source}
+                publishedAt={item.publishedAt}
+                sentiment={item.sentiment}
+              />
             ))}
+            {stock.recentNews.length === 0 && (
+              <p className="text-[12px] text-slate-700 py-2">최근 뉴스 없음</p>
+            )}
           </div>
         </section>
 
