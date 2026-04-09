@@ -35,7 +35,7 @@ export function RankingItem({ stock, isSelected, onClick, mode }: Props) {
     <button
       onClick={onClick}
       className={clsx(
-        'w-full text-left px-3 py-2.5 border-l-2 transition-all duration-150',
+        'w-full text-left px-3 py-3 lg:py-2.5 border-l-2 transition-all duration-150',
         isSelected
           ? 'bg-surface-card border-violet-600'
           : 'border-transparent hover:bg-surface-hover hover:border-border-bright'

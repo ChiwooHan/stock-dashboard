@@ -1,11 +1,12 @@
 'use client';
 
+import { useState } from 'react';
+import { SlidersHorizontal, ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
 import type { Filters, SortOption, AppMode } from '@/types';
 import { KO } from '@/lib/i18n/ko';
 
 // ── Sort options ──────────────────────────────────────────────────────────────
-// 'modes' controls which app mode each tab is visible in.
 const SORT_OPTIONS: { value: SortOption; label: string; modes: AppMode[] }[] = [
   { value: 'trafficScore',   label: KO.sort.trafficScore,   modes: ['popular']              },
   { value: 'discoveryScore', label: KO.sort.discoveryScore, modes: ['discovery']            },
@@ -31,17 +32,9 @@ const SENTIMENT_OPTIONS = [
 ];
 
 const SECTORS = [
-  'all',
-  'Technology',
-  'Communication Services',
-  'Consumer Discretionary',
-  'Consumer Staples',
-  'Financials',
-  'Health Care',
-  'Energy',
-  'Utilities',
-  'Industrials',
-  'Materials',
+  'all', 'Technology', 'Communication Services', 'Consumer Discretionary',
+  'Consumer Staples', 'Financials', 'Health Care', 'Energy',
+  'Utilities', 'Industrials', 'Materials',
 ];
 
 const selectCls =
@@ -60,106 +53,147 @@ interface Props {
 
 export function FilterBar({ filters, onFiltersChange, sortBy, onSortChange, mode, onModeChange }: Props) {
   const visibleSorts = SORT_OPTIONS.filter(o => o.modes.includes(mode));
+  // On mobile, secondary filters (cap/sentiment/sector/excludeLarge) start collapsed
+  const [expanded, setExpanded] = useState(false);
+
+  const hasActiveFilters =
+    filters.marketCapTier !== 'all' ||
+    filters.sentiment !== 'all' ||
+    filters.sector !== 'all' ||
+    filters.excludeLargeCap;
 
   return (
-    <div className="border-b border-border px-3 pt-3 pb-3 space-y-3 flex-shrink-0">
+    <div className="border-b border-border flex-shrink-0">
+      {/* ── Always-visible section ──────────────────────────── */}
+      <div className="px-3 pt-3 pb-3 space-y-3">
 
-      {/* ── Mode toggle ─────────────────────────────────── */}
-      <div className="flex rounded-md overflow-hidden border border-border">
-        {(['popular', 'discovery'] as AppMode[]).map(m => (
-          <button
-            key={m}
-            onClick={() => onModeChange(m)}
-            className={clsx(
-              'flex-1 text-[11px] py-1.5 transition-all',
-              mode === m
-                ? 'bg-violet-600 text-white font-semibold'
-                : 'text-slate-600 hover:text-slate-400 bg-surface-card hover:bg-surface-hover'
-            )}
-          >
-            {KO.mode[m]}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Sort tabs ───────────────────────────────────── */}
-      <div>
-        <p className="text-[9px] uppercase tracking-widest text-slate-700 mb-1.5 font-semibold">
-          {KO.sort.label}
-        </p>
-        <div className="grid grid-cols-2 gap-1">
-          {visibleSorts.map(o => (
+        {/* Mode toggle */}
+        <div className="flex rounded-md overflow-hidden border border-border">
+          {(['popular', 'discovery'] as AppMode[]).map(m => (
             <button
-              key={o.value}
-              onClick={() => onSortChange(o.value)}
+              key={m}
+              onClick={() => onModeChange(m)}
               className={clsx(
-                'text-[10px] py-1.5 rounded transition-all truncate px-1',
-                sortBy === o.value
-                  ? 'bg-violet-500/20 text-violet-400 border border-violet-700/60'
-                  : 'text-slate-600 hover:text-slate-400 border border-transparent hover:border-border'
+                'flex-1 text-[11px] py-2 transition-all',
+                mode === m
+                  ? 'bg-violet-600 text-white font-semibold'
+                  : 'text-slate-600 hover:text-slate-400 bg-surface-card hover:bg-surface-hover'
               )}
             >
-              {o.label}
+              {KO.mode[m]}
             </button>
           ))}
         </div>
-      </div>
 
-      {/* ── Cap + Sentiment dropdowns ────────────────────── */}
-      <div className="grid grid-cols-2 gap-1.5">
-        <select
-          value={filters.marketCapTier}
-          onChange={e => onFiltersChange({ ...filters, marketCapTier: e.target.value as Filters['marketCapTier'] })}
-          className={selectCls}
-        >
-          {CAP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        {/* Sort tabs */}
+        <div>
+          <p className="text-[9px] uppercase tracking-widest text-slate-700 mb-1.5 font-semibold">
+            {KO.sort.label}
+          </p>
+          <div className="grid grid-cols-2 gap-1">
+            {visibleSorts.map(o => (
+              <button
+                key={o.value}
+                onClick={() => onSortChange(o.value)}
+                className={clsx(
+                  'text-[10px] py-2 rounded transition-all truncate px-1',
+                  sortBy === o.value
+                    ? 'bg-violet-500/20 text-violet-400 border border-violet-700/60'
+                    : 'text-slate-600 hover:text-slate-400 border border-transparent hover:border-border'
+                )}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
-        <select
-          value={filters.sentiment}
-          onChange={e => onFiltersChange({ ...filters, sentiment: e.target.value as Filters['sentiment'] })}
-          className={selectCls}
-        >
-          {SENTIMENT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </div>
-
-      {/* ── Sector ──────────────────────────────────────── */}
-      <select
-        value={filters.sector}
-        onChange={e => onFiltersChange({ ...filters, sector: e.target.value })}
-        className={selectCls}
-      >
-        {SECTORS.map(s => (
-          <option key={s} value={s}>{s === 'all' ? KO.filter.sector.all : s}</option>
-        ))}
-      </select>
-
-      {/* ── 대형주 제외 toggle ───────────────────────────── */}
-      <button
-        onClick={() => onFiltersChange({ ...filters, excludeLargeCap: !filters.excludeLargeCap })}
-        className={clsx(
-          'w-full flex items-center justify-between px-2.5 py-1.5 rounded border text-[11px] transition-all',
-          filters.excludeLargeCap
-            ? 'bg-amber-500/15 border-amber-600/50 text-amber-400'
-            : 'bg-surface-card border-border text-slate-600 hover:border-border-bright hover:text-slate-400'
-        )}
-      >
-        <span>{KO.filter.excludeLargeCap}</span>
-        <span className={clsx(
-          'w-3.5 h-3.5 rounded-sm border flex items-center justify-center flex-shrink-0',
-          filters.excludeLargeCap
-            ? 'bg-amber-500 border-amber-500'
-            : 'border-border-bright'
-        )}>
-          {filters.excludeLargeCap && (
-            <svg viewBox="0 0 10 10" className="w-2.5 h-2.5 text-white fill-current">
-              <path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
+        {/* Mobile: collapse toggle */}
+        <button
+          onClick={() => setExpanded(o => !o)}
+          className={clsx(
+            'lg:hidden w-full flex items-center justify-between px-2.5 py-2 rounded border text-[11px] transition-all',
+            hasActiveFilters
+              ? 'border-violet-700/60 text-violet-400 bg-violet-500/10'
+              : 'border-border text-slate-600 hover:border-border-bright hover:text-slate-400'
           )}
-        </span>
-      </button>
+        >
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal className="w-3 h-3" />
+            {KO.misc.moreFilters}
+            {hasActiveFilters && (
+              <span className="bg-violet-500 text-white text-[9px] rounded-full px-1.5 py-0.5 leading-none">
+                ON
+              </span>
+            )}
+          </span>
+          <ChevronDown className={clsx('w-3.5 h-3.5 transition-transform', expanded && 'rotate-180')} />
+        </button>
 
+      </div>
+
+      {/* ── Secondary filters ────────────────────────────────── */}
+      {/* On desktop: always visible. On mobile: toggled by button above. */}
+      <div className={clsx(
+        'px-3 pb-3 space-y-2',
+        // Mobile: conditionally hidden
+        expanded ? 'block' : 'hidden lg:block'
+      )}>
+
+        {/* Cap + Sentiment */}
+        <div className="grid grid-cols-2 gap-1.5">
+          <select
+            value={filters.marketCapTier}
+            onChange={e => onFiltersChange({ ...filters, marketCapTier: e.target.value as Filters['marketCapTier'] })}
+            className={selectCls}
+          >
+            {CAP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+
+          <select
+            value={filters.sentiment}
+            onChange={e => onFiltersChange({ ...filters, sentiment: e.target.value as Filters['sentiment'] })}
+            className={selectCls}
+          >
+            {SENTIMENT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </div>
+
+        {/* Sector */}
+        <select
+          value={filters.sector}
+          onChange={e => onFiltersChange({ ...filters, sector: e.target.value })}
+          className={selectCls}
+        >
+          {SECTORS.map(s => (
+            <option key={s} value={s}>{s === 'all' ? KO.filter.sector.all : s}</option>
+          ))}
+        </select>
+
+        {/* Exclude large cap toggle */}
+        <button
+          onClick={() => onFiltersChange({ ...filters, excludeLargeCap: !filters.excludeLargeCap })}
+          className={clsx(
+            'w-full flex items-center justify-between px-2.5 py-2 rounded border text-[11px] transition-all',
+            filters.excludeLargeCap
+              ? 'bg-amber-500/15 border-amber-600/50 text-amber-400'
+              : 'bg-surface-card border-border text-slate-600 hover:border-border-bright hover:text-slate-400'
+          )}
+        >
+          <span>{KO.filter.excludeLargeCap}</span>
+          <span className={clsx(
+            'w-3.5 h-3.5 rounded-sm border flex items-center justify-center flex-shrink-0',
+            filters.excludeLargeCap ? 'bg-amber-500 border-amber-500' : 'border-border-bright'
+          )}>
+            {filters.excludeLargeCap && (
+              <svg viewBox="0 0 10 10" className="w-2.5 h-2.5 text-white fill-current">
+                <path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            )}
+          </span>
+        </button>
+
+      </div>
     </div>
   );
 }

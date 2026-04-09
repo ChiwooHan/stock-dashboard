@@ -10,7 +10,7 @@ import { formatPrice } from '@/lib/utils/format';
 interface Props {
   data:      ChartPoint[];
   openPrice: number;
-  height?:   number;
+  height?:   number | string;
 }
 
 function CustomTooltip({ active, payload, label }: any) {

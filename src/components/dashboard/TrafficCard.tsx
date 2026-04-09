@@ -113,7 +113,7 @@ export function TrafficCard({ stock, mode }: Props) {
   const discoveryColor = discoveryScoreTextColor(stock.discoveryScore);
 
   return (
-    <div className="h-full overflow-y-auto p-5 space-y-6">
+    <div className="lg:h-full lg:overflow-y-auto p-4 lg:p-5 space-y-6">
 
       {/* ── Primary score ring (mode-dependent) ─────────────── */}
       {mode === 'discovery' ? (

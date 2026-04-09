@@ -131,6 +131,8 @@ export const KO = {
     langToggle:    'English',
     rankUp:        '순위 상승',
     rankDown:      '순위 하락',
+    backToList:    '목록으로',
+    moreFilters:   '필터',
   },
 } as const;
 
