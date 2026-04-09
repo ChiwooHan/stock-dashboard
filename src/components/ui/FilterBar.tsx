@@ -1,0 +1,165 @@
+'use client';
+
+import clsx from 'clsx';
+import type { Filters, SortOption, AppMode } from '@/types';
+import { KO } from '@/lib/i18n/ko';
+
+// ── Sort options ──────────────────────────────────────────────────────────────
+// 'modes' controls which app mode each tab is visible in.
+const SORT_OPTIONS: { value: SortOption; label: string; modes: AppMode[] }[] = [
+  { value: 'trafficScore',   label: KO.sort.trafficScore,   modes: ['popular']              },
+  { value: 'discoveryScore', label: KO.sort.discoveryScore, modes: ['discovery']            },
+  { value: 'mentionSurge',   label: KO.sort.mentionSurge,   modes: ['popular', 'discovery'] },
+  { value: 'volumeSpike',    label: KO.sort.volumeSpike,    modes: ['popular', 'discovery'] },
+  { value: 'newsSurge',      label: KO.sort.newsSurge,      modes: ['popular', 'discovery'] },
+  { value: 'priceMove',      label: KO.sort.priceMove,      modes: ['popular', 'discovery'] },
+];
+
+const CAP_OPTIONS = [
+  { value: 'all',   label: KO.filter.cap.all   },
+  { value: 'large', label: KO.filter.cap.large  },
+  { value: 'mid',   label: KO.filter.cap.mid    },
+  { value: 'small', label: KO.filter.cap.small  },
+  { value: 'micro', label: KO.filter.cap.micro  },
+];
+
+const SENTIMENT_OPTIONS = [
+  { value: 'all',     label: KO.filter.sentiment.all     },
+  { value: 'bullish', label: KO.filter.sentiment.bullish },
+  { value: 'bearish', label: KO.filter.sentiment.bearish },
+  { value: 'neutral', label: KO.filter.sentiment.neutral },
+];
+
+const SECTORS = [
+  'all',
+  'Technology',
+  'Communication Services',
+  'Consumer Discretionary',
+  'Consumer Staples',
+  'Financials',
+  'Health Care',
+  'Energy',
+  'Utilities',
+  'Industrials',
+  'Materials',
+];
+
+const selectCls =
+  'w-full text-[11px] bg-surface-card border border-border rounded px-2 py-1.5 ' +
+  'text-slate-400 focus:outline-none focus:border-violet-700 appearance-none ' +
+  'transition-colors cursor-pointer hover:border-border-bright';
+
+interface Props {
+  filters:         Filters;
+  onFiltersChange: (f: Filters) => void;
+  sortBy:          SortOption;
+  onSortChange:    (s: SortOption) => void;
+  mode:            AppMode;
+  onModeChange:    (m: AppMode) => void;
+}
+
+export function FilterBar({ filters, onFiltersChange, sortBy, onSortChange, mode, onModeChange }: Props) {
+  const visibleSorts = SORT_OPTIONS.filter(o => o.modes.includes(mode));
+
+  return (
+    <div className="border-b border-border px-3 pt-3 pb-3 space-y-3 flex-shrink-0">
+
+      {/* ── Mode toggle ─────────────────────────────────── */}
+      <div className="flex rounded-md overflow-hidden border border-border">
+        {(['popular', 'discovery'] as AppMode[]).map(m => (
+          <button
+            key={m}
+            onClick={() => onModeChange(m)}
+            className={clsx(
+              'flex-1 text-[11px] py-1.5 transition-all',
+              mode === m
+                ? 'bg-violet-600 text-white font-semibold'
+                : 'text-slate-600 hover:text-slate-400 bg-surface-card hover:bg-surface-hover'
+            )}
+          >
+            {KO.mode[m]}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Sort tabs ───────────────────────────────────── */}
+      <div>
+        <p className="text-[9px] uppercase tracking-widest text-slate-700 mb-1.5 font-semibold">
+          {KO.sort.label}
+        </p>
+        <div className="grid grid-cols-2 gap-1">
+          {visibleSorts.map(o => (
+            <button
+              key={o.value}
+              onClick={() => onSortChange(o.value)}
+              className={clsx(
+                'text-[10px] py-1.5 rounded transition-all truncate px-1',
+                sortBy === o.value
+                  ? 'bg-violet-500/20 text-violet-400 border border-violet-700/60'
+                  : 'text-slate-600 hover:text-slate-400 border border-transparent hover:border-border'
+              )}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Cap + Sentiment dropdowns ────────────────────── */}
+      <div className="grid grid-cols-2 gap-1.5">
+        <select
+          value={filters.marketCapTier}
+          onChange={e => onFiltersChange({ ...filters, marketCapTier: e.target.value as Filters['marketCapTier'] })}
+          className={selectCls}
+        >
+          {CAP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+
+        <select
+          value={filters.sentiment}
+          onChange={e => onFiltersChange({ ...filters, sentiment: e.target.value as Filters['sentiment'] })}
+          className={selectCls}
+        >
+          {SENTIMENT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </div>
+
+      {/* ── Sector ──────────────────────────────────────── */}
+      <select
+        value={filters.sector}
+        onChange={e => onFiltersChange({ ...filters, sector: e.target.value })}
+        className={selectCls}
+      >
+        {SECTORS.map(s => (
+          <option key={s} value={s}>{s === 'all' ? KO.filter.sector.all : s}</option>
+        ))}
+      </select>
+
+      {/* ── 대형주 제외 toggle ───────────────────────────── */}
+      <button
+        onClick={() => onFiltersChange({ ...filters, excludeLargeCap: !filters.excludeLargeCap })}
+        className={clsx(
+          'w-full flex items-center justify-between px-2.5 py-1.5 rounded border text-[11px] transition-all',
+          filters.excludeLargeCap
+            ? 'bg-amber-500/15 border-amber-600/50 text-amber-400'
+            : 'bg-surface-card border-border text-slate-600 hover:border-border-bright hover:text-slate-400'
+        )}
+      >
+        <span>{KO.filter.excludeLargeCap}</span>
+        <span className={clsx(
+          'w-3.5 h-3.5 rounded-sm border flex items-center justify-center flex-shrink-0',
+          filters.excludeLargeCap
+            ? 'bg-amber-500 border-amber-500'
+            : 'border-border-bright'
+        )}>
+          {filters.excludeLargeCap && (
+            <svg viewBox="0 0 10 10" className="w-2.5 h-2.5 text-white fill-current">
+              <path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          )}
+        </span>
+      </button>
+
+    </div>
+  );
+}

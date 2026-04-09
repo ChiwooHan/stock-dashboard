@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, 'Cascadia Code', Menlo, monospace;
+}
+
+/* Thin, minimal scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #1a1a2e transparent;
+}
+*::-webkit-scrollbar { width: 4px; height: 4px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: #1a1a2e; border-radius: 4px; }
+*::-webkit-scrollbar-thumb:hover { background: #252540; }
+
+/* Prevent layout shift on tabular number changes */
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Terminal glow effect for accent elements */
+.glow-violet { text-shadow: 0 0 20px rgba(139, 92, 246, 0.4); }
+.glow-green  { text-shadow: 0 0 16px rgba(52, 211, 153, 0.35); }
+.glow-red    { text-shadow: 0 0 16px rgba(248, 113, 113, 0.35); }
